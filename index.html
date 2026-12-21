@@ -114,6 +114,24 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .matc img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover}
 .matc .t{padding:8px 10px 10px;font-size:12.5px;font-weight:600;line-height:1.3;color:var(--ink)}
 .matc .cad{position:absolute;inset:0 0 auto 0;aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;background:rgba(10,30,61,.45);color:#fff}
+/* itens bloqueados na tela inicial */
+.libera{background:#fff;border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.libera .mat{position:relative}
+.libera .mat .fig{position:relative;flex:none}
+.libera .mat .fig .cad{position:absolute;right:-6px;bottom:-6px;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.libera .mat .fig .cad svg{width:13px;height:13px}
+.libera .mat{align-items:flex-start;padding:12px 14px 12px 12px}
+.libera .mat .ss{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.libera .mat .pr,.sec-h .compra{display:inline-flex;align-items:center;gap:5px;background:var(--red);font-size:12.5px;font-weight:700;color:#fff;border-radius:99px;padding:6px 12px;white-space:nowrap}
+.libera .mat .pr{margin-top:8px}
+.libera .mat .pr svg,.sec-h .compra svg{width:13px;height:13px}
+.sec-h.tem-compra{align-items:center;flex-wrap:wrap;row-gap:8px}
+.sec-h .compra{font-family:var(--sans)}
+@media (min-width:700px){
+  .libera{display:grid;grid-template-columns:1fr 1fr}
+  .libera .mat{border-bottom:1px solid var(--line)}
+  .libera .mat:nth-child(odd){border-right:1px solid var(--line)}
+}
 .perfil{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--line);color:var(--navy);flex:none}
 .favc{width:150px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--sh)}
 .favc .cap{aspect-ratio:1/1;background:var(--navy)}
@@ -448,6 +466,38 @@ function venda(g) {
     <p class="obs">${LP?'Depois da compra, ele aparece liberado aqui automaticamente.':'Já comprou? Abra este conteúdo uma vez pelo aplicativo e ele fica liberado aqui.'}</p></div>`;
 }
 
+// o que o aluno ainda não tem, para vender na tela inicial
+// (itens com o mesmo checkout, como os bônus do Plano Completo, viram uma linha só)
+function paraLiberar() {
+  if (!LP) return [];
+  const por = {}, L = [];
+  (LP.modulos || []).filter(m => !m.liberado && m.link).forEach(m => {
+    if (!por[m.link]) { por[m.link] = { link:m.link, preco:m.preco, capa:m.capa, itens:[] }; L.push(por[m.link]); }
+    por[m.link].itens.push(m);
+  });
+  L.forEach(x => {
+    const n = x.itens.length;
+    if (n === 1) { x.titulo = x.itens[0].titulo; x.descricao = x.itens[0].descricao || ''; return; }
+    const completo = x.link === (LP.comprar || {}).completo;
+    x.titulo = completo ? 'Plano Completo' : x.itens[0].titulo + ' e mais ' + (n - 1);
+    x.descricao = completo ? `Os ${n} bônus em PDF e os mapas bônus do atlas` : x.itens.map(m => m.titulo).join(', ');
+    x.grupo = true;
+  });
+  return L.filter(x => !x.grupo).concat(L.filter(x => x.grupo));
+}
+// preço do checkout de uma seção do atlas (ex.: Atlas Cardio 3D)
+function precoSecao(sec) {
+  const link = LP && (LP.comprar || {})[sec];
+  const m = link && (LP.modulos || []).find(x => x.link === link && x.preco);
+  return link ? { link, preco: m ? m.preco : '' } : null;
+}
+function itemLibera(x) {
+  return `<a class="mat tr" href="${esc(x.link)}">
+    <span class="fig">${x.capa?`<img src="${esc(x.capa)}" alt="" loading="lazy">`:''}<span class="cad">${ic('cadeado')}</span></span>
+    <div class="tx"><div class="tt">${esc(x.titulo)}</div><div class="ss">${esc(x.descricao)}</div>
+    <span class="pr">${ic('cadeado')}${x.preco?'Liberar por '+esc(x.preco):'Liberar'}</span></div></a>`;
+}
+
 /* ---------- telas ---------- */
 function telaInicio() {
   const livres = mapasLivres(), v = vistos(livres), tot = livres.length, p = tot ? v/tot : 0;
@@ -458,6 +508,7 @@ function telaInicio() {
   const bg = alvo && M[alvo].img ? mini(alvo) : (capaGrupo('m1') || '');
   const secs = [['principal','Seus módulos'],['completo','Bônus do Plano Completo'],['cardio','Atlas Cardio 3D']];
   const favs = S.fav.filter(id => M[id]);
+  const bloq = paraLiberar(), meus = LP ? (LP.modulos || []).filter(m => m.liberado) : [];
   const selos = listaSelos().sort((a,b) => (b.ok-a.ok) || (b.val/b.meta - a.val/a.meta)).slice(0, 8);
   return topo() + `<main class="wrap entra">
     <section class="hero">${bg?`<span class="bgimg">${bg}</span>`:''}
@@ -470,10 +521,11 @@ function telaInicio() {
     <a class="busca-falsa" href="#/busca">${ic('busca')}Buscar doença, exame ou remédio</a>
     ${secs.map(([sec, tit]) => {
       const gs = D.grupos.filter(g => g.sec === sec); if (!gs.length) return '';
-      const l = S.chaves.includes(sec);
-      return `<section class="sec"><div class="sec-h"><h3>${esc(tit)}${l?'':` <span class="chip">${ic('cadeado')}BLOQUEADO</span>`}</h3></div><div class="grade">${gs.map(g => cardGrupo(g.id)).join('')}</div></section>`;
+      const l = S.chaves.includes(sec), c = l ? null : precoSecao(sec);
+      return `<section class="sec"><div class="sec-h ${c?'tem-compra':''}"><h3>${esc(tit)}${l?'':` <span class="chip">${ic('cadeado')}BLOQUEADO</span>`}</h3>${c?`<a class="compra" href="${esc(c.link)}">${ic('cadeado')}${c.preco?'Liberar por '+esc(c.preco):'Liberar'}</a>`:''}</div><div class="grade">${gs.map(g => cardGrupo(g.id)).join('')}</div></section>`;
     }).join('')}
-    ${LP && (LP.modulos||[]).length?`<section class="sec"><div class="sec-h"><h3>Materiais em PDF</h3><a href="#/materiais">Ver todos</a></div><div class="trilho">${LP.modulos.map(cardMaterial).join('')}</div></section>`:''}
+    ${bloq.length?`<section class="sec"><div class="sec-h"><h3>Libere mais materiais</h3><a href="#/materiais">Ver todos</a></div><div class="libera">${bloq.map(itemLibera).join('')}</div></section>`:''}
+    ${meus.length?`<section class="sec"><div class="sec-h"><h3>Materiais em PDF</h3><a href="#/materiais">Ver todos</a></div><div class="trilho">${meus.map(cardMaterial).join('')}</div></section>`:''}
     ${favs.length?`<section class="sec"><div class="sec-h"><h3>Favoritos</h3><a href="#/favoritos">Ver todos</a></div><div class="trilho">${favs.map(id => `<a class="favc" href="#/m/${id}"><div class="cap">${M[id].img?mini(id):''}</div><div class="t">${esc(M[id].t)}<small>${esc(G[M[id].g].nome)}</small></div></a>`).join('')}</div></section>`:''}
     <section class="sec"><div class="sec-h"><h3>Conquistas</h3><a href="#/conquistas">Ver todas</a></div><div class="trilho">${selos.map(seloHTML).join('')}</div></section>
     <div style="height:24px"></div></main>`;
