@@ -104,6 +104,17 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .trilho{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 18px 8px;margin:0 -18px;scrollbar-width:none}
 .trilho::-webkit-scrollbar{display:none}
 .trilho>*{scroll-snap-align:start;flex:none}
+.mat{display:flex;align-items:center;gap:13px;padding:10px 14px 10px 10px;border-bottom:1px solid var(--line)}
+.mat:last-child{border-bottom:0}
+.mat img{width:54px;height:81px;border-radius:8px;object-fit:cover;flex:none;background:#E8EEF6}
+.mat .tx{flex:1;min-width:0}.mat .tt{font-weight:700;color:var(--ink);line-height:1.3}.mat .ss{font-size:12.5px;color:var(--muted);margin-top:2px}
+.mat .pr{font-size:12px;font-weight:700;color:#fff;background:var(--navy);border-radius:99px;padding:4px 10px;white-space:nowrap}
+.mat.tr img{filter:grayscale(.5) brightness(.75)}
+.matc{width:120px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--sh);position:relative}
+.matc img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover}
+.matc .t{padding:8px 10px 10px;font-size:12.5px;font-weight:600;line-height:1.3;color:var(--ink)}
+.matc .cad{position:absolute;inset:0 0 auto 0;aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;background:rgba(10,30,61,.45);color:#fff}
+.perfil{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--line);color:var(--navy);flex:none}
 .favc{width:150px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--sh)}
 .favc .cap{aspect-ratio:1/1;background:var(--navy)}
 .favc .cap img{width:100%;height:100%;object-fit:cover}
@@ -296,7 +307,8 @@ const P = {
   camadas:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
   alvo:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   coracao:'<path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
-  raio:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'
+  raio:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  pessoa:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'
 };
 const ic = (n, c='') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -326,6 +338,9 @@ const salva = () => { try { localStorage.setItem(CH, JSON.stringify(S)); } catch
   u.searchParams.delete('k');
   history.replaceState(null, '', u.pathname + u.search + u.hash);
 })();
+// dentro do app (window.LAPIDA): o servidor diz o que o aluno comprou
+const LP = window.LAPIDA || null;
+if (LP) { S.chaves = (LP.secoes || []).slice(); salva(); }
 // o Plano Completo inclui o Básico
 if (S.chaves.includes('completo') && !S.chaves.includes('principal')) { S.chaves.push('principal'); salva(); }
 
@@ -416,19 +431,21 @@ function itemMapa(id, q) {
 function topo(opts) {
   const r = location.hash || '#/';
   const tab = (h, n, t) => `<a href="${h}" class="${(h==='#/'?r==='#/'||r==='#':r.startsWith(h))?'on':''}">${ic(n)}${t}</a>`;
-  document.getElementById('tabbar').innerHTML = tab('#/','casa','Início') + tab('#/busca','busca','Buscar') + tab('#/favoritos','estrela','Favoritos') + tab('#/conquistas','trofeu','Conquistas');
-  const nav = `<nav class="topnav">${tab('#/','casa','Início')}${tab('#/busca','busca','Buscar')}${tab('#/favoritos','estrela','Favoritos')}${tab('#/conquistas','trofeu','Conquistas')}</nav>`;
+  const abas = tab('#/','casa','Início') + tab('#/busca','busca','Buscar') + (LP ? tab('#/materiais','doc','PDFs') : '') + tab('#/favoritos','estrela','Favoritos') + tab('#/conquistas','trofeu','Conquistas');
+  document.getElementById('tabbar').innerHTML = abas;
+  const nav = `<nav class="topnav">${abas}</nav>`;
   const seq = sequencia();
   const fogo = seq ? `<span class="pilula fogo" title="Dias seguidos estudando">${ic('fogo')}${seq} ${seq>1?'dias':'dia'}</span>` : '';
-  if (!opts) return `<header class="top"><div class="wrap"><span class="marca">ATLAS ENDÓCRINO<i>3D</i></span><span class="esp"></span>${nav}${fogo}</div></header>`;
+  if (!opts) return `<header class="top"><div class="wrap"><span class="marca">ATLAS ENDÓCRINO<i>3D</i></span><span class="esp"></span>${nav}${fogo}${LP?`<a class="perfil" href="${esc(LP.perfil)}" aria-label="Minha conta">${ic('pessoa')}</a>`:''}</div></header>`;
   return `<header class="top sub"><div class="wrap"><a class="voltar" href="${opts.volta}" aria-label="Voltar">${ic('volta')}</a><div style="min-width:0;flex:1"><h1>${esc(opts.t)}</h1>${opts.s?`<div class="mini">${esc(opts.s)}</div>`:''}</div>${opts.dir||''}${nav}</div></header>`;
 }
 function venda(g) {
-  const s = D.secoes[G[g].sec];
+  const s = Object.assign({}, D.secoes[G[g].sec]);
+  if (LP) s.comprar = (LP.comprar || {})[G[g].sec] || s.comprar;
   return `<div class="venda"><div class="ic">${ic('cadeado')}</div><h3>Disponível ${esc(s.cadeado||('no '+s.nome))}</h3>
     <p>${G[g].mapas.length} mapas ilustrados de ${esc(G[g].nome)}, com o mesmo padrão do seu atlas.</p>
     ${s.comprar?`<a class="btn lg" href="${esc(s.comprar)}" target="_blank" rel="noopener">Quero liberar ${ic('seta')}</a>`:''}
-    <p class="obs">Já comprou? Abra este conteúdo uma vez pelo aplicativo e ele fica liberado aqui.</p></div>`;
+    <p class="obs">${LP?'Depois da compra, ele aparece liberado aqui automaticamente.':'Já comprou? Abra este conteúdo uma vez pelo aplicativo e ele fica liberado aqui.'}</p></div>`;
 }
 
 /* ---------- telas ---------- */
@@ -456,6 +473,7 @@ function telaInicio() {
       const l = S.chaves.includes(sec);
       return `<section class="sec"><div class="sec-h"><h3>${esc(tit)}${l?'':` <span class="chip">${ic('cadeado')}BLOQUEADO</span>`}</h3></div><div class="grade">${gs.map(g => cardGrupo(g.id)).join('')}</div></section>`;
     }).join('')}
+    ${LP && (LP.modulos||[]).length?`<section class="sec"><div class="sec-h"><h3>Materiais em PDF</h3><a href="#/materiais">Ver todos</a></div><div class="trilho">${LP.modulos.map(cardMaterial).join('')}</div></section>`:''}
     ${favs.length?`<section class="sec"><div class="sec-h"><h3>Favoritos</h3><a href="#/favoritos">Ver todos</a></div><div class="trilho">${favs.map(id => `<a class="favc" href="#/m/${id}"><div class="cap">${M[id].img?mini(id):''}</div><div class="t">${esc(M[id].t)}<small>${esc(G[M[id].g].nome)}</small></div></a>`).join('')}</div></section>`:''}
     <section class="sec"><div class="sec-h"><h3>Conquistas</h3><a href="#/conquistas">Ver todas</a></div><div class="trilho">${selos.map(seloHTML).join('')}</div></section>
     <div style="height:24px"></div></main>`;
@@ -533,6 +551,16 @@ function busca(txt) {
     ? `<div class="res-info">${lst.length} ${lst.length>1?'mapas encontrados':'mapa encontrado'}</div><div class="lista">${lst.slice(0,60).map(([,id]) => itemMapa(id, q)).join('')}</div>`
     : `<div class="vazio"><div class="ic">${ic('busca')}</div><b>Nada encontrado</b>Tente outra palavra, como o nome do exame ou do remédio.</div>`;
 }
+function linkMaterial(m) { return m.link ? `href="${esc(m.link)}"` : ''; }
+function cardMaterial(m) {
+  return `<a class="matc" ${linkMaterial(m)}>${m.capa?`<img src="${esc(m.capa)}" alt="" loading="lazy">`:''}${m.liberado?'':`<span class="cad">${ic('cadeado')}</span>`}<div class="t">${esc(m.titulo)}</div></a>`;
+}
+function telaMateriais() {
+  const L = (LP && LP.modulos) || [];
+  return topo({ volta:'#/', t:'Materiais em PDF', s:'Para ler, baixar e imprimir' }) + `<main class="wrap entra"><div class="lista" style="margin-top:18px">${L.map(m => `<a class="mat ${m.liberado?'':'tr'}" ${linkMaterial(m)}>
+    ${m.capa?`<img src="${esc(m.capa)}" alt="" loading="lazy">`:''}<div class="tx"><div class="tt">${esc(m.titulo)}</div><div class="ss">${esc(m.descricao||'')}</div></div>
+    ${m.liberado?ic('vai'):`<span class="pr">${m.preco?'Liberar por '+esc(m.preco):'Liberar'}</span>`}</a>`).join('')}</div><div style="height:24px"></div></main>`;
+}
 function telaFavoritos() {
   const f = S.fav.filter(id => M[id]);
   return topo({ volta:'#/', t:'Favoritos' }) + `<main class="wrap entra">${f.length
@@ -589,6 +617,7 @@ function rota() {
   else if (h[0] === 'm') html = telaMapa(h[1]);
   else if (h[0] === 'busca') html = telaBusca();
   else if (h[0] === 'favoritos') html = telaFavoritos();
+  else if (h[0] === 'materiais' && LP) html = telaMateriais();
   else if (h[0] === 'conquistas') html = telaConquistas();
   else html = telaInicio();
   app.innerHTML = html;
