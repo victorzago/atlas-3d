@@ -85,6 +85,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .mod:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(59,37,48,.06),0 14px 30px rgba(59,37,48,.1)}
 .mod .cap{aspect-ratio:1/1;position:relative;background:radial-gradient(90% 90% at 50% 40%,#B0245F,var(--navy) 60%,var(--navy2));overflow:hidden}
 .spr{display:block;width:100%;height:100%;background-image:var(--spr);background-size:var(--sprw) var(--sprh);background-repeat:no-repeat;background-color:var(--navy)}
+.mod .cap img.capa{width:100%;height:100%;object-fit:cover;object-position:50% 20%;transition:transform .5s}
+.mod:hover .cap img.capa{transform:scale(1.05)}
+.mod.trancado .cap img.capa{filter:grayscale(.6) blur(1px);opacity:.55}
 .mod .cap .spr{transition:transform .5s}
 .mod:hover .cap .spr{transform:scale(1.05)}
 .mod .cap .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--cond);font-weight:800;font-size:64px;color:rgba(255,255,255,.16)}
@@ -153,6 +156,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
 /* módulo */
 .cabmod{margin-top:14px;border-radius:22px;overflow:hidden;background:radial-gradient(120% 140% at 100% 0%,#B0245F 0%,var(--navy) 50%,var(--navy2));color:#fff;display:grid;grid-template-columns:1fr 112px;gap:16px;padding:20px;align-items:center}
+.cabmod .im img.capa{width:100%;height:100%;object-fit:cover}
 .cabmod .im{width:112px;height:112px;border-radius:18px;overflow:hidden;background:rgba(255,255,255,.08)}
 .cabmod .im img{width:100%;height:100%;object-fit:cover}
 .cabmod .rot{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
@@ -424,6 +428,8 @@ function sequencia() {
   while (d.has(t.toLocaleDateString('sv'))) { n++; t.setDate(t.getDate() - 1); }
   return n;
 }
+const CAPAS = ['m1','m2','m3','m4','m5','m6','m7','m8','b1','b2','b3'];
+const capaCartao = g => CAPAS.includes(g) ? `<img class="capa" style="object-position:50% 50%" src="${D.img}img/capas/${g}.webp" alt="" loading="lazy">` : capaGrupo(g);
 const capaGrupo = g => { const m = G[g].mapas.find(id => M[id].img); return m ? mini(m) : null; };
 document.documentElement.style.setProperty('--spr', `url('${SPR}')`);
 document.documentElement.style.setProperty('--sprw', (D.sprite.col*100)+'%');
@@ -480,8 +486,22 @@ function anel(p) {
   const c = 2 * Math.PI * 44;
   return `<div class="anel"><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="9"/><circle cx="52" cy="52" r="44" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p)}" style="transition:stroke-dashoffset .8s"/></svg><div class="n">${Math.round(p*100)}%<small>VISTO</small></div></div>`;
 }
+// bônus que são só PDF (ex.: Bônus 4 a 6): aparecem junto dos bônus de mapas
+function bonusPdf() {
+  if (!LP) return [];
+  const nomes = D.grupos.filter(g => g.sec === 'completo').map(g => g.rot.toLowerCase());
+  return (LP.modulos || []).filter(m => /^b[ôo]nus\s*\d+/i.test(m.titulo || '') && !nomes.includes((m.titulo.match(/^b[ôo]nus\s*\d+/i)[0]).toLowerCase().replace('bonus','bônus')));
+}
+function cardBonusPdf(m) {
+  const p = (m.titulo || '').split(':'), rot = p[0].trim(), nome = (p.slice(1).join(':') || m.titulo).trim();
+  const nb = (rot.match(/\d+/)||[''])[0], capa = ['4','5','6'].includes(nb) ? `${D.img}img/capas/b${nb}.webp` : m.capa;
+  return `<a class="mod ${m.liberado?'':'trancado'}" ${linkMaterial(m)}>
+    <div class="cap">${capa?`<img class="capa" style="object-position:50% 50%" src="${esc(capa)}" alt="" loading="lazy">`:''}${m.liberado?'':`<span class="cad"><span>${ic('cadeado')}</span></span>`}</div>
+    <div class="txt"><div class="rot">${esc(rot)}</div><div class="nome">${esc(nome)}</div>
+    <div class="cont"><span>Material em PDF</span><span>${m.liberado?'Abrir':'Liberar'}</span></div></div></a>`;
+}
 function cardGrupo(g) {
-  const gr = G[g], l = livre(g), v = vistos(gr.mapas), tot = gr.mapas.length, cap = capaGrupo(g);
+  const gr = G[g], l = livre(g), v = vistos(gr.mapas), tot = gr.mapas.length, cap = capaCartao(g);
   const cheio = l && v === tot;
   return `<a class="mod ${l?'':'trancado'}" href="#/g/${g}">
     <div class="cap">${cap?cap:`<span class="num">${esc(gr.rot.replace(/\D/g,'')||'')}</span>`}${cheio?`<span class="ok">${ic('check')}</span>`:''}${l?'':`<span class="cad"><span>${ic('cadeado')}</span></span>`}</div>
@@ -574,7 +594,7 @@ function telaInicio() {
     ${secs.map(([sec, tit]) => {
       const gs = D.grupos.filter(g => g.sec === sec); if (!gs.length) return '';
       const l = S.chaves.includes(sec), c = l ? null : precoSecao(sec);
-      return `<section class="sec"><div class="sec-h ${c?'tem-compra':''}"><h3>${esc(tit)}${l?'':` <span class="chip">${ic('cadeado')}BLOQUEADO</span>`}</h3>${c?`<a class="compra" href="${esc(c.link)}">${ic('cadeado')}${c.preco?'Liberar por '+esc(c.preco):'Liberar'}</a>`:''}</div><div class="grade">${gs.map(g => cardGrupo(g.id)).join('')}</div></section>`;
+      return `<section class="sec"><div class="sec-h ${c?'tem-compra':''}"><h3>${esc(tit)}${l?'':` <span class="chip">${ic('cadeado')}BLOQUEADO</span>`}</h3>${c?`<a class="compra" href="${esc(c.link)}">${ic('cadeado')}${c.preco?'Liberar por '+esc(c.preco):'Liberar'}</a>`:''}</div><div class="grade">${gs.map(g => cardGrupo(g.id)).join('')}${sec==='completo'?bonusPdf().map(cardBonusPdf).join(''):''}</div></section>`;
     }).join('')}
     ${bloq.length?`<section class="sec"><div class="sec-h"><h3>Libere mais materiais</h3><a href="#/materiais">Ver todos</a></div><div class="libera">${bloq.map(itemLibera).join('')}</div></section>`:''}
     ${meus.length?`<section class="sec"><div class="sec-h"><h3>Materiais em PDF</h3><a href="#/materiais">Ver todos</a></div><div class="trilho">${meus.map(cardMaterial).join('')}</div></section>`:''}
@@ -584,7 +604,7 @@ function telaInicio() {
 }
 function telaGrupo(g) {
   const gr = G[g]; if (!gr) return telaInicio();
-  const l = livre(g), v = vistos(gr.mapas), tot = gr.mapas.length, cap = capaGrupo(g);
+  const l = livre(g), v = vistos(gr.mapas), tot = gr.mapas.length, cap = capaCartao(g);
   return topo({ volta:'#/', t:gr.nome, s:gr.rot }) + `<main class="wrap entra">
     <section class="cabmod"><div><div class="rot">${esc(gr.rot)}</div><h2>${esc(gr.nome)}</h2>
       ${l?`<div class="barra"><i style="width:${v/tot*100}%"></i></div><div class="cont">${v} de ${tot} mapas vistos · ${Math.round(v/tot*100)}%</div>`:`<div class="cont">${tot} mapas</div>`}</div>
